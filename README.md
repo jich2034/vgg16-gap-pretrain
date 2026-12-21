@@ -15,10 +15,10 @@ Designed as a low-VRAM feature extractor for high-resolution anomaly detection t
 
 ### Comparison with Standard VGG16
 
-Replacing the three dense layers (`25088 -> 4096 -> 4096 -> 1000`, ~123.6M parameters) with `AdaptiveAvgPool2d((1, 1))`, `Dropout(0.2)`, and a single `Linear(512, 1000)` head cuts total parameters by roughly **89%** (about **9.1x** smaller than `vgg16_bn`), trading top-end accuracy for a much lighter classifier.
+Replacing the three dense layers (`25088 -> 4096 -> 4096 -> 1000`, ~123.6M parameters) with `AdaptiveAvgPool2d((1, 1))`, `Dropout(0.0)`, and a single `Linear(512, 1000)` head cuts total parameters by roughly **89%** (about **9.1x** smaller than `vgg16_bn`), trading top-end accuracy for a much lighter classifier.
 
 | Model | Classifier Head | Parameters | Top-1 Acc (%) | Top-5 Acc (%) |
-| :--- | :--- | :---: | :---: | :---: | :---: |
+| :--- | :--- | :---: | :---: | :---: |
 | `vgg16` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.36M | 71.59 | 90.38 |
 | `vgg16_bn` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.37M | 73.36 | 91.52 |
 | **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.2) + Linear(512 -> 1000)` | **15.24M** | **62.71** | **85.22** |

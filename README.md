@@ -21,7 +21,7 @@ Replacing the three dense layers (`25088 -> 4096 -> 4096 -> 1000`, ~123.6M param
 | :--- | :--- | :---: | :---: | :---: |
 | `vgg16` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.36M | 71.59 | 90.38 |
 | `vgg16_bn` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.37M | 73.36 | 91.52 |
-| **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.2) + Linear(512 -> 1000)` | **15.24M** | **62.71** | **85.22** |
+| **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.0) + Linear(512 -> 1000)` | **15.24M** | **62.71** | **85.22** |
 
 * **Parameter breakdown (`VGG16_GAP`)**: 14.72M in the 13 `Conv2d + BatchNorm2d` layers + 0.51M (`513,000`) in the final `Linear(512, 1000)` layer.
 * **Reference weights**: Standard `vgg16` and `vgg16_bn` figures are from `torchvision.models` (`IMAGENET1K_V1`).
@@ -74,8 +74,8 @@ dataset/ImageNet/
 │   │   └── ...
 │   └── ... (1,000 folders)
 └── val/
-├── n01440764/
-└── ... (1,000 folders)
+     ├── n01440764/
+     └── ... (1,000 folders)
 ```
 
 | Item | Setting |

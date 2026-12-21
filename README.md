@@ -12,7 +12,82 @@ Designed as a low-VRAM feature extractor for high-resolution anomaly detection t
 
 * **Drastic Parameter Reduction**: Eliminates standard VGG16 FC layers (`4096 → 4096 → 1000`), keeping backbone memory footprint around `0.4–0.6 GB`.
 * **Batch Normalization Integration**: Stabilizes intermediate feature distributions across multi-scale stages (`Stage 1: 64ch`, `Stage 2: 128ch`, `Stage 3: 256ch`).
-* **Downstream-Ready**: Pretrained weights (`vgg16_gap_weights.pth`) serve directly as a frozen feature extractor for [eadflow-mvtec-ad2](https://github.com/jich2034/eadflow-mvtec-ad2).
+
+### Comparison with Standard VGG16 (ImageNet-1K Val, 50,000 Images)
+
+Replacing the three dense layers (`25088 -> 4096 -> 4096 -> 1000`, ~123.6M parameters) with `AdaptiveAvgPool2d((1, 1))`, `Dropout(0.2)`, and a single `Linear(512, 1000)` head cuts total parameters by roughly **89%** (about **9.1x** smaller than `vgg16_bn`), trading top-end accuracy for a much lighter classifier.
+
+| Model | Classifier Head | Parameters | Top-1 Acc (%) | Top-5 Acc (%) | Val Loss |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `vgg16` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.36M | 71.59 | 90.38 | — |
+| `vgg16_bn` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.37M | 73.36 | 91.52 | — |
+| **`VGG16_GAP` (Ours, CPU eval)** | `GAP + Dropout(0.2) + Linear(512 -> 1000)` | **15.24M** | **62.71** | **85.22** | **1.5675** |
+
+* **Parameter breakdown (`VGG16_GAP`)**: 14.72M in the 13 `Conv2d + BatchNorm2d` layers + 0.51M (`513,000`) in the final `Linear(512, 1000)` layer.
+* **Reference weights**: Standard `vgg16` and `vgg16_bn` figures are from `torchvision.models` (`IMAGENET1K_V1`).
+* **Evaluation setup (`VGG16_GAP`)**: Full 50,000-image validation pass on CPU (`1,563` batches at `batch_size=32`, PyTorch Lightning `v2.6.1`, elapsed `2:09:27` at `0.22 it/s`).
+
+## Model Architecture (`VGG16_GAP`)
+
+```mermaid
+flowchart TB
+    classDef io fill:#f3f4f6,stroke:#4b5563,stroke-width:2px,color:#111827,font-weight:bold;
+    classDef conv fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#1e3a8a;
+    classDef pool fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d;
+    classDef gap fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f,font-weight:bold;
+    classDef fc fill:#f3e8ff,stroke:#9333ea,stroke-width:2px,color:#581c87,font-weight:bold;
+
+    subgraph Row1["Feature Extraction (Stage 1 - 3)"]
+        direction LR
+        In["Input Image<br/>3×224×224"]:::io
+        S1["Stage 1 (Layer 1-2)<br/>Conv 3×3 ×2<br/>64×224×224"]:::conv
+        P1["MaxPool (s=2)<br/>64×112×112"]:::pool
+        S2["Stage 2 (Layer 3-4)<br/>Conv 3×3 ×2<br/>128×112×112"]:::conv
+        P2["MaxPool (s=2)<br/>128×56×56"]:::pool
+        S3["Stage 3 (Layer 5-7)<br/>Conv 3×3 ×3<br/>256×56×56"]:::conv
+        P3["MaxPool (s=2)<br/>256×28×28"]:::pool
+
+        In --> S1 --> P1 --> S2 --> P2 --> S3 --> P3
+    end
+
+    subgraph Row2["Feature Extraction (Stage 4 - 5) & Classifier"]
+        direction LR
+        S4["Stage 4 (Layer 8-10)<br/>Conv 3×3 ×3<br/>512×28×28"]:::conv
+        P4["MaxPool (s=2)<br/>512×14×14"]:::pool
+        S5["Stage 5 (Layer 11-13)<br/>Conv 3×3 ×3<br/>512×14×14"]:::conv
+        P5["MaxPool (s=2)<br/>512×7×7"]:::pool
+        GAP["Global Avg Pool<br/>(AdaptiveAvgPool2d)<br/>512×1×1"]:::gap
+        FC["Flatten + Dropout(0.2)<br/>+ Linear (512 → N)"]:::fc
+        Out["Output<br/>(num_classes)"]:::io
+
+        S4 --> P4 --> S5 --> P5 --> GAP --> FC --> Out
+    end
+
+    P3 --> S4
+```
+## Image Classification (`VGG16_GAP` / 1,000 classes)
+
+Uses a directory structure with class-specific subfolders, compatible with `torchvision.datasets.ImageFolder`. Inputs are resized to `3 × 224 × 224` and normalized using the standard ImageNet mean and standard deviation before being passed to `VGG16_GAP(num_classes=1000)`. 
+```text
+datasets/cls_dataset/
+├── train/
+│   ├── n01440764/
+│   │   └── ...
+│   └── ... (1,000 folders)
+└── val/
+├── n01440764/
+└── ... (1,000 folders)
+```
+
+| Item | Setting |
+| :--- | :--- |
+| Dataset Format | ImageNet-1K compatible (1,000 classes, 50,000 validation images) |
+| Number of classes (`num_classes`) | `1000` |
+| Input resolution | `3 × 224 × 224` |
+| Normalization (`mean`) | `[0.485, 0.456, 0.406]` |
+| Normalization (`std`) | `[0.229, 0.224, 0.225]` |
+| Preprocessing (Training) | `RandomResizedCrop(224)` / `RandomHorizontalFlip()` / `ToTensor()` / `Normalize` |
+| Preprocessing (Validation/Inference) | `Resize(256)` / `CenterCrop(224)` / `ToTensor()` / `Normalize` |
 
 ## Directory Structure
 

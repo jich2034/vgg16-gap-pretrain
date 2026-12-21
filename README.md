@@ -66,9 +66,9 @@ flowchart TB
 ```
 ## Image Classification
 
-Uses a directory structure with class-specific subfolders, compatible with `torchvision.datasets.ImageFolder`. Inputs are resized to `3 × 224 × 224` and normalized using the standard ImageNet mean and standard deviation before being passed to `VGG16_GAP(num_classes=1000)`. 
+Transfer-learned on an ImageNet-1K (ILSVRC2012)-style ImageFolder dataset with 3 × 224 × 224 ImageNet-normalized inputs for VGG16_GAP(num_classes=1000). 
 ```text
-datasets/cls_dataset/
+dataset/ImageNet/
 ├── train/
 │   ├── n01440764/
 │   │   └── ...

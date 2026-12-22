@@ -69,13 +69,13 @@ flowchart TB
 Transfer-learned on an ImageNet-1K (ILSVRC2012)-style ImageFolder dataset with 3 × 224 × 224 ImageNet-normalized inputs for VGG16_GAP(num_classes=1000). 
 ```text
 dataset/ImageNet/
-├── train/
-│   ├── n01440764/
-│   │   └── ...
-│   └── ... (1,000 folders)
-└── val/
-     ├── n01440764/
-     └── ... (1,000 folders)
+|-- train/
+|   |-- n01440764/
+|   |   `-- ...
+|   `-- ... (1,000 folders)
+`-- val/
+    |-- n01440764/
+    `-- ... (1,000 folders)
 ```
 
 | Item | Setting |
@@ -92,13 +92,13 @@ dataset/ImageNet/
 
 ```text
 vgg16-gap-pretrain/
-├── README.md
-├── .gitignore
-├── requirements.txt
-└── src/
-    ├── __init__.py
-    ├── vgg16.py       # VGG16_GAP architecture definition
-    └── train.py       # Pretraining script and weight export (.pth)
+|-- README.md
+|-- .gitignore
+|-- requirements.txt
+`-- src/
+    |-- __init__.py
+    |-- vgg16.py       # VGG16_GAP architecture definition
+    `-- train.py       # Pretraining script and weight export (.pth)
 ```
 
 ---

@@ -6,6 +6,5 @@ __pycache__/
 *.npy
 tb_logs_gap/
 checkpoints_gap/
-tools/
 data/
 

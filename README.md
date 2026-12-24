@@ -11,7 +11,7 @@ Designed as a low-VRAM feature extractor for high-resolution anomaly detection t
 ## Key Features
 
 * **Drastic Parameter Reduction**: Eliminates standard VGG16 FC layers (`4096 → 4096 → 1000`), keeping backbone memory footprint around `0.4–0.6 GB`.
-* **Batch Normalization Integration**: Stabilizes intermediate feature distributions across multi-scale stages (`Stage 1: 64ch`, `Stage 2: 128ch`, `Stage 3: 256ch`).
+* **Batch Normalization Integration**: Stabilizes intermediate feature distributions across multi-scale stages (`Stage 1–5: 64ch to 512ch`).
 
 ### Comparison with Standard VGG16
 
@@ -67,29 +67,6 @@ flowchart TB
 
     Row1 --> Row2
 ```
-## Image Classification
-
-Transfer-learned on an ImageNet-1K (ILSVRC2012)-style ImageFolder dataset with 3 × 224 × 224 ImageNet-normalized inputs for VGG16_GAP(num_classes=1000). 
-```text
-dataset/ImageNet/
-|-- train/
-|   |-- n01440764/
-|   |   `-- ...
-|   `-- ... (1,000 folders)
-`-- val/
-    |-- n01440764/
-    `-- ... (1,000 folders)
-```
-
-| Item | Setting |
-| :--- | :--- |
-| Dataset Format | ImageNet-1K compatible (1,000 classes, 50,000 validation images) |
-| Number of classes (`num_classes`) | `1000` |
-| Input resolution | `3 × 224 × 224` |
-| Normalization (`mean`) | `[0.485, 0.456, 0.406]` |
-| Normalization (`std`) | `[0.229, 0.224, 0.225]` |
-| Preprocessing (Training) | `RandomResizedCrop(224)` / `RandomHorizontalFlip()` / `ToTensor()` / `Normalize` |
-| Preprocessing (Validation/Inference) | `Resize(256)` / `CenterCrop(224)` / `ToTensor()` / `Normalize` |
 
 ## Directory Structure
 
@@ -98,24 +75,55 @@ vgg16-gap-pretrain/
 |-- README.md
 |-- .gitignore
 |-- requirements.txt
-`-- src/
+|-- src/
+|   |-- __init__.py
+|   |-- vgg16.py       # VGG16_GAP architecture definition
+|   `-- train.py       # Pretraining script and weight export (.pth)
+|   `-- eval_imagenet.py
+`-- tools/
     |-- __init__.py
-    |-- vgg16.py       # VGG16_GAP architecture definition
-    `-- train.py       # Pretraining script and weight export (.pth)
+    |-- export_onnx.py
+    `-- makept.py
 ```
 
 ---
 
-## Quick Start
+## Quick Start (Usage)
 
-Run all commands from the project root (vgg16-gap-pretrain/) using -m:
+Please **run all commands from the project root (`vgg16-gap-pretrain/`) with the `-m` option**.
+
+### 1. Setting Up the Environment (Installation)
 ```bash
-# 1. Install dependencies
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
+```
 
-# 2. Run pretraining and export weights
+### 2. Dataset Setup
+Set up the ImageNet-1k dataset with the following structure:
+```text
+datasets/imagenet/
+|-- train/
+`-- val/
+```
+
+### 3. Training
+```bash
 python -m src.train
 ```
 
-## Related Repository
-eadflow-mvtec-ad2: Multi-scale anomaly detection pipeline utilizing this VGG16_GAP backbone.
+### 4. Validation
+```bash
+# 1-crop evaluation (default: batch_size=64)
+python -m src.eval_imagenet
+
+# 10-crop evaluation (4 corners + center x horizontal flip, batch_size=4)
+python -m src.eval_imagenet --ten-crop
+
+# Specify custom validation directory, checkpoint, and worker count
+python -m src.eval_imagenet \
+  --val-dir datasets/imagenet/val \
+  --ckpt checkpoints_gap/vgg16-imagenet-epoch=277-val_loss=1.519.ckpt \
+  --ten-crop \
+  --num-workers 4
+```

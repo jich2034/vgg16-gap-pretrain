@@ -17,14 +17,17 @@ Designed as a low-VRAM feature extractor for high-resolution anomaly detection t
 
 Replacing the three dense layers (`25088 -> 4096 -> 4096 -> 1000`, ~123.6M parameters) with `AdaptiveAvgPool2d((1, 1))`, `Dropout(0.0)`, and a single `Linear(512, 1000)` head cuts total parameters by roughly **89%** (about **9.1x** smaller than `vgg16_bn`), trading top-end accuracy for a much lighter classifier.
 
-| Model | Classifier Head | Parameters | Top-1 Acc (%) | Top-5 Acc (%) |
-| :--- | :--- | :---: | :---: | :---: |
-| `vgg16` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.36M | 71.59 | 90.38 |
-| `vgg16_bn` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.37M | 73.36 | 91.52 |
-| **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.0) + Linear(512 -> 1000)` | **15.24M** | **62.71** | **85.22** |
+| Model | Classifier Head | Parameters | Eval | Top-1 Acc / Err (%) | Top-5 Acc / Err (%) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `vgg16` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.36M | 1-crop | 71.59 / 28.41 | 90.38 / 9.62 |
+| `vgg16_bn` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.37M | 1-crop | 73.36 / 26.64 | 91.52 / 8.48 |
+| **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.0) + Linear(512 -> 1000)` | **15.24M** | 1-crop | **63.18** / 36.82 | **85.45** / 14.55 |
+| **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.0) + Linear(512 -> 1000)` | **15.24M** | 10-crop | **65.94** / 34.06 | **87.59** / 12.41 |
 
 * **Parameter breakdown (`VGG16_GAP`)**: 14.72M in the 13 `Conv2d + BatchNorm2d` layers + 0.51M (`513,000`) in the final `Linear(512, 1000)` layer.
-* **Reference weights**: Standard `vgg16` and `vgg16_bn` figures are from `torchvision.models` (`IMAGENET1K_V1`).
+* **Evaluation protocol (`VGG16_GAP`)**: Checkpoint `vgg16-imagenet-epoch=277-val_loss=1.519.ckpt` evaluated on the full ILSVRC2012 validation set (50,000 images: 1,000 classes × 50 images) in FP32 on an NVIDIA GeForce GTX 1050 Ti (`Resize(256)` + `224×224` crop, ImageNet mean/std).
+* **Run details**: `1-crop` (`batch_size=64`) finished in `17:43` (`val_loss=1.5466`); `10-crop` (`batch_size=4`, softmax probability average across 4 corners + center and horizontal flips) finished in `2:00:02` (`val_loss=1.4935`), gaining `+2.76 pt` Top-1 and `+2.14 pt` Top-5 over `1-crop`.
+* **Reference weights**: Standard `vgg16` and `vgg16_bn` figures are from `torchvision.models` (`IMAGENET1K_V1`, 1-crop).
 
 ## Model Architecture (`VGG16_GAP`)
 

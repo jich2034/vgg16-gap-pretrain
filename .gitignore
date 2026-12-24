@@ -1,14 +1,11 @@
-# Python / 仮想環境
 __pycache__/
 *.py[cod]
-.venv/
-venv/
 
-# 大容量モデル重み・推論スコアマップ・ログ
 *.ckpt
 *.pth
 *.npy
 tb_logs_gap/
 checkpoints_gap/
 tools/
+data/
 

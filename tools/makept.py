@@ -1,6 +1,6 @@
 import torch
 # VGG16_GAP だけはモデルの器として必要（同じファイルに書くか import する）
-from vgg16 import VGG16_GAP  
+from src.train import VGG16_GAP  
 
 ckpt = torch.load("checkpoints_gap/vgg16-imagenet-epoch=277-val_loss=1.519.ckpt", map_location="cpu", weights_only=False)
 raw_state_dict = ckpt["state_dict"]

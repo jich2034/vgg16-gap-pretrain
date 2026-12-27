@@ -377,7 +377,7 @@ if __name__ == '__main__':
     # Logger Settings
     logger = TensorBoardLogger("tb_logs_gap", name="vgg16_imagenet")
 
-    dm = ImageNetDataModule(root_dir=r"D:\Dataset\ImageNet", batch_size=16, num_workers=2)
+    dm = ImageNetDataModule(root_dir=r"C:\Datasets\ImageNet", batch_size=16, num_workers=2)
 
     # For the first 5 epochs, train only the fc layer; starting from the 5th epoch, unharness the Conv layer with lr=1e-4.
     finetuning_callback = SimpleVGG16Finetuning(

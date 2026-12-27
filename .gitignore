@@ -3,8 +3,6 @@ __pycache__/
 
 *.ckpt
 *.pth
-*.npy
 tb_logs_gap/
 checkpoints_gap/
-data/
 

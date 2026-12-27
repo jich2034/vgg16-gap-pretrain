@@ -78,7 +78,7 @@ vgg16-gap-pretrain/
 |-- src/
 |   |-- __init__.py
 |   |-- vgg16.py       # VGG16_GAP architecture definition
-|   `-- train.py       # Pretraining script and weight export (.pth)
+|   |-- train.py       # Pretraining script and weight export (.pth)
 |   `-- eval_imagenet.py
 `-- tools/
     |-- __init__.py
@@ -108,8 +108,23 @@ datasets/imagenet/
 ```
 
 ### 3. Training
+
+Run pretraining / fine-tuning on ImageNet-1k (`ILSVRC2012`) from the repository root:
+
 ```bash
 python -m src.train
+```
+
+`src/train.py` takes **no CLI arguments**—dataset paths, batch size, optimizer/scheduler settings, epoch count, and checkpoint paths are configured directly inside `src/train.py`. Edit those values before running if you want to adjust the schedule or hardware budget.
+
+* **Backbone initialization & fine-tuning**: Initializes convolutional layers with `torchvision.models.VGG16_BN_Weights` and manages freezing/unfreezing via PyTorch Lightning's `BaseFinetuning` callback while training the GAP head (`AdaptiveAvgPool2d((1, 1))` + `Dropout(0.0)` + `Linear(512, 1000)`).
+* **Checkpoints & resume**: `ModelCheckpoint` writes checkpoints to `checkpoints_gap/` (for example, `checkpoints_gap/vgg16-imagenet-epoch=277-val_loss=1.519.ckpt`, plus `last.ckpt` when enabled) so multi-session runs can pick up from a saved checkpoint.
+* **Dataset metadata**: Reads ILSVRC2012 `.mat` metadata via `scipy.io` alongside `datasets/imagenet/train/` and `datasets/imagenet/val/`.
+* **Monitoring & logging**: Displays progress with `RichProgressBar`, logs metrics via `TensorBoardLogger`, and tracks GPU memory/utilization through NVML (`nvidia-ml-py` / `pynvml`).
+
+```bash
+# Inspect training and validation curves in TensorBoard
+tensorboard --logdir tb_logs_gap
 ```
 
 ### 4. Validation
@@ -127,3 +142,13 @@ python -m src.eval_imagenet \
   --ten-crop \
   --num-workers 4
 ```
+## License
+
+* **Repository code**: Licensed under the MIT License (see `LICENSE`). Pretrained weights and checkpoints (`.pth`, `.ckpt`) are not distributed in this repository.
+* **Pretrained backbone (`torchvision`)**: Training initializes convolutional layers from `torchvision.models.VGG16_BN_Weights`, which is provided under the **BSD 3-Clause License**.
+* **Dataset (`ImageNet-1k` / `ILSVRC2012`)**: Not included in this repository. Users must obtain the dataset separately and comply with the ImageNet Terms of Access (non-commercial research and educational use).
+
+## References
+
+* Karen Simonyan and Andrew Zisserman, *"Very Deep Convolutional Networks for Large-Scale Image Recognition,"* ICLR 2015.
+* `torchvision.models.vgg16_bn` (`BSD 3-Clause License`).

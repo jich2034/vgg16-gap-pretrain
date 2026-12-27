@@ -140,13 +140,15 @@ python -m src.eval_imagenet \
   --val-dir datasets/imagenet/val \
   --ckpt checkpoints_gap/vgg16-imagenet-epoch=277-val_loss=1.519.ckpt \
   --ten-crop \
-  --num-workers 4
+  --num-workers 2
 ```
-## License
+### Pre-trained Weights & Dataset Notice
 
-* **Repository code**: Licensed under the MIT License (see `LICENSE`). Pretrained weights and checkpoints (`.pth`, `.ckpt`) are not distributed in this repository.
-* **Pretrained backbone (`torchvision`)**: Training initializes convolutional layers from `torchvision.models.VGG16_BN_Weights`, which is provided under the **BSD 3-Clause License**.
-* **Dataset (`ImageNet-1k` / `ILSVRC2012`)**: Not included in this repository. Users must obtain the dataset separately and comply with the ImageNet Terms of Access (non-commercial research and educational use).
+Neither model weights nor dataset images are distributed in this repository; only inference results are published for non-commercial research and educational purposes.
+
+- **Pre-trained initialization**: `torchvision.models.vgg16_bn(weights=VGG16_BN_Weights.IMAGENET1K_V1)` (`DEFAULT`, checkpoint `vgg16_bn-6c64b313.pth`), distributed under the [BSD 3-Clause License](https://github.com "pytorch/vision BSD 3-Clause License")
+- **Fine-tuning setup**: Replaced the original FC layers with Global Average Pooling (GAP) and fine-tuned end-to-end (including convolutional layers) on ImageNet-1K (ILSVRC2012)
+- **Dataset terms**: Use of ImageNet-1K is subject to the ImageNet Terms of Access (non-commercial research and educational purposes only)
 
 ## References
 

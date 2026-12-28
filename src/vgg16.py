@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 
 class VGG16_GAP(nn.Module):
-    def __init__(self, num_classes=100):
+    def __init__(self, num_classes=266):
         super(VGG16_GAP, self).__init__()
         self.layer1 = nn.Sequential(
             nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1),
@@ -82,6 +82,20 @@ class VGG16_GAP(nn.Module):
             nn.Dropout(p=0.0),           # 過学習対策 p=0.5（半分を無効化）, p=0.3（3割を無効化）
             nn.Linear(512, num_classes) # 中間の 1024 すら不要になり、直接 1000 クラスへ
         )
+        self._initialize_weights()
+
+    def _initialize_weights(self):
+        for m in self.modules():
+            if isinstance(m, nn.Conv2d):
+                nn.init.kaiming_normal_(m.weight, mode="fan_out", nonlinearity="relu")
+                if m.bias is not None:
+                    nn.init.zeros_(m.bias)
+            elif isinstance(m, nn.BatchNorm2d):
+                nn.init.ones_(m.weight)
+                nn.init.zeros_(m.bias)
+            elif isinstance(m, nn.Linear):
+                nn.init.normal_(m.weight, 0, 0.01)
+                nn.init.zeros_(m.bias)
 
     def forward(self, x):
         out = self.layer1(x)

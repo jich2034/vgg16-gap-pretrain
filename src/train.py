@@ -22,6 +22,7 @@ from src.vgg16 import VGG16_GAP
 import time
 import pynvml
 import lightning as L
+from PIL import Image
 
 # --- GPU Temperature Monitoring + Automatic Break ---
 class ThermalGuardCallback(L.Callback):
@@ -102,7 +103,13 @@ class ThermalGuardCallback(L.Callback):
 
 
 class LitVGG16_GAP(L.LightningModule):
-    def __init__(self, num_classes=100, learning_rate=1e-4):
+    def __init__(self,
+        num_classes=266,
+        learning_rate=3e-4,
+        weight_decay: float = 0.05,
+        warmup_epochs: int = 5,
+        label_smoothing: float = 0.1,
+    ):
         super().__init__()
         self.save_hyperparameters() # Save hyperparameters for TensorBoard
         self.model = VGG16_GAP(num_classes=num_classes)
@@ -143,52 +150,46 @@ class LitVGG16_GAP(L.LightningModule):
         self.log("val_acc_top5", self.val_acc_top5, on_epoch=True, prog_bar=True)
 
     def configure_optimizers(self):
-        optimizer = torch.optim.AdamW([
-            {"params": [p for n, p in self.model.named_parameters() if "fc" not in n], "lr": 2e-5},
-            {"params": [p for n, p in self.model.named_parameters() if "fc" in n], "lr": 5e-5}
-        ], weight_decay=0.05)
+        max_epochs = self.trainer.max_epochs
+        warmup_epochs = min(self.hparams.warmup_epochs, max(1, max_epochs - 1))
 
-        self.plateau_scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-            optimizer, mode="min", factor=0.2, patience=10
+        optimizer = torch.optim.AdamW(
+            self.model.parameters(),
+            lr=self.hparams.learning_rate,
+            weight_decay=self.hparams.weight_decay,
         )
+
+        warmup = torch.optim.lr_scheduler.LinearLR(
+            optimizer,
+            start_factor=0.1,
+            total_iters=warmup_epochs,
+        )
+        cosine = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer,
+            T_max=max(1, max_epochs - warmup_epochs),
+            eta_min=1e-6,
+        )
+        scheduler = torch.optim.lr_scheduler.SequentialLR(
+            optimizer,
+            schedulers=[warmup, cosine],
+            milestones=[warmup_epochs],
+        )
+
         return {
             "optimizer": optimizer,
             "lr_scheduler": {
-                "scheduler": self.plateau_scheduler,
-                "monitor": "val_loss",
+                "scheduler": scheduler,
                 "interval": "epoch",
-            }
+                "frequency": 1,
+            },
         }
 
-
-def load_official_weights_to_custom_vgg(num_classes=1000, device="cuda"):
-    new_model = LitVGG16_GAP(num_classes=num_classes)
-    
-    # Get the original vgg16_bn (if you have a local .pth file, load it using `torch.load`)
-    official = models.vgg16_bn(weights=VGG16_BN_Weights.DEFAULT)
-    
-    # Extract only the Conv2d and BatchNorm2d modules in sequence
-    official_layers = [m for m in official.features if isinstance(m, (nn.Conv2d, nn.BatchNorm2d))]
-    custom_layers = [m for m in new_model.model.modules() if isinstance(m, (nn.Conv2d, nn.BatchNorm2d))]
-    
-    assert len(official_layers) == len(custom_layers), "The number of layers does not match."
-    
-    # Copy all parameters in order
-    for off_m, cus_m in zip(official_layers, custom_layers):
-        cus_m.load_state_dict(off_m.state_dict())
-        
-    # Initialize a new FC layer
-    for layer in new_model.model.fc:
-        if isinstance(layer, nn.Linear):
-            nn.init.kaiming_normal_(layer.weight)
-            if layer.bias is not None:
-                nn.init.constant_(layer.bias, 0)
-                
-    print("I ported the weights from the Conv/BN layer of the original vgg16_bn model to my custom class.")
-    return new_model.to(device)
+def rgb_loader(path: str) -> Image.Image:
+    with Image.open(path) as img:
+        return img.convert("RGB")
 
 class ImageNetDataModule(L.LightningDataModule):
-    def __init__(self, root_dir, batch_size=4, num_workers=2, samples_per_epoch=8000):
+    def __init__(self, root_dir, batch_size=16, num_workers=2, samples_per_epoch=8000):
         super().__init__()
         self.root_dir = root_dir
         self.batch_size = batch_size
@@ -201,7 +202,7 @@ class ImageNetDataModule(L.LightningDataModule):
 
         # --- For Learning: Training the Model by “Shaking” It ---
         self.train_transform = transforms.Compose([
-            transforms.RandomResizedCrop(224, scale=(0.8, 1.0)), # Zoom and Crop
+            transforms.RandomResizedCrop(224, scale=(0.2, 1.0)), # Zoom and Crop
             transforms.RandomHorizontalFlip(),                  # Mirror Image
             transforms.RandomRotation(8),  # ±8 degrees: A perfect line that preserves the horizontal and vertical alignment of man-made structures
             transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),  # Color Changes
@@ -220,12 +221,20 @@ class ImageNetDataModule(L.LightningDataModule):
     def setup(self, stage=None):
         # Skip if the dataset has already been loaded
         if not hasattr(self, "train_dataset"):
-            self.train_dataset = datasets.ImageFolder(os.path.join(self.root_dir, "train"),
-                                                      transform=self.train_transform
-                                                     )
-            self.val_dataset = datasets.ImageFolder(os.path.join(self.root_dir, "val"),
-                                                    transform=self.val_transform
-                                                   )
+            self.train_dataset = datasets.ImageFolder(
+                os.path.join(self.root_dir, "train"),
+                transform=self.train_transform,
+                loader=rgb_loader,
+            )
+            self.val_dataset = datasets.ImageFolder(
+                os.path.join(self.root_dir, "val"),
+                transform=self.val_transform,
+                loader=rgb_loader
+            )
+        if self.train_dataset.class_to_idx != self.val_dataset.class_to_idx:
+            raise RuntimeError(
+                "train と val でクラス構成が一致していません。空フォルダがないか確認してください。"
+            )
         # Generate a total of 1.28 million random permutations only on the first run
         if self.indices is None:
             g = torch.Generator()
@@ -248,7 +257,7 @@ class ImageNetDataModule(L.LightningDataModule):
             need = self.samples_per_epoch - len(remain)
             epoch_indices = remain + self.indices[:need]
             self.cursor = need
-            print("I've gone through all 1.28 million tracks once! I'm starting the next loop with a new shuffle order.")
+            print(f"Completed 1 full pass ({total} images). Starting next pass with a new shuffle.")
 
         # Pass a subset consisting of 8,000 extracted images (process in order with `shuffle=False`)
         subset = Subset(self.train_dataset, epoch_indices)
@@ -291,105 +300,21 @@ class ImageNetDataModule(L.LightningDataModule):
             persistent_workers=True
         )
 
-class SimpleVGG16Finetuning(L.Callback):
-    """
-    Two-stage fine-tuning callback for VGG16_GAP
-    - Epochs 0 through (unfreeze_at_epoch - 1):
-        Fully freeze the Conv layers and BatchNorm, and train only the FC layers with a learning rate of warmup_fc_lr (3e-4)
-    - From epoch `unfreeze_at_epoch` onward:
-        Unfreeze the Conv layers and BatchNorm, reset the FC layer learning rate to `finetune_fc_lr` (5e-5), and perform full training
-    """
-
-    def __init__(
-        self,
-        unfreeze_at_epoch: int = 5,
-        warmup_fc_lr: float = 3e-4,
-        finetune_fc_lr: float = 5e-5,
-        lock_bn_during_warmup: bool = True,
-    ):
-        super().__init__()
-        self.unfreeze_at_epoch = unfreeze_at_epoch
-        self.warmup_fc_lr = warmup_fc_lr
-        self.finetune_fc_lr = finetune_fc_lr
-        self.lock_bn_during_warmup = lock_bn_during_warmup
-
-    def on_train_start(self, trainer: L.Trainer, pl_module: L.LightningModule) -> None:
-        optimizer = trainer.optimizers[0]
-
-        if trainer.current_epoch < self.unfreeze_at_epoch:
-            # New Start or Resume During Warm-up: Freeze the Conv layer and set the FC learning rate to 3e-4
-            self._set_backbone_state(pl_module, unfreeze=False)
-            optimizer.param_groups[1]["lr"] = self.warmup_fc_lr
-            print(
-                f"Epoch {trainer.current_epoch}: We will freeze the Conv layer and begin the warm-up process."
-                f"(FC lr={self.warmup_fc_lr})"
-            )
-        else:
-            # When resuming from a checkpoint after the 5th epoch: Ensure that the Conv layer is in a decompressed state
-            self._set_backbone_state(pl_module, unfreeze=True)
-            print(
-                f"Epoch {trainer.current_epoch}: Resume training with the data already unpacked."
-            )
-
-    def on_train_epoch_start(self, trainer: L.Trainer, pl_module: L.LightningModule) -> None:
-        if trainer.current_epoch < self.unfreeze_at_epoch:
-            # Since Lightning calls `model.train()` at the start of every epoch,
-            # During warm-up, lock BatchNorm2d to `eval()` again (to address the `batch_size=4` issue)
-            if self.lock_bn_during_warmup:
-                self._lock_backbone_bn(pl_module)
-
-        elif trainer.current_epoch == self.unfreeze_at_epoch:
-            # Specified epoch reached: Unpack the Conv layers and BatchNorm, and reset the FC learning rate to 5e-5
-            self._set_backbone_state(pl_module, unfreeze=True)
-            optimizer = trainer.optimizers[0]
-            optimizer.param_groups[1]["lr"] = self.finetune_fc_lr
-            print(
-                f"Epoch {trainer.current_epoch}: I unfroze the Conv layer and set the "
-                f"FC learning rate to {self.finetune_fc_lr}"
-            )
-
-    def _set_backbone_state(self, pl_module: L.LightningModule, unfreeze: bool) -> None:
-        for name, module in pl_module.model.named_children():
-            if name == "fc":
-                continue
-
-            # Enable/Disable Gradient Calculation (Weight Update)
-            for param in module.parameters():
-                param.requires_grad = unfreeze
-
-            # Locking/Unlocking BatchNorm Statistics (running_mean / running_var)
-            if not unfreeze and self.lock_bn_during_warmup:
-                module.eval()
-            else:
-                module.train()
-
-    def _lock_backbone_bn(self, pl_module: L.LightningModule) -> None:
-        for name, module in pl_module.model.named_children():
-            if name == "fc":
-                continue
-            for m in module.modules():
-                if isinstance(m, nn.BatchNorm2d):
-                    m.eval()
-
 if __name__ == '__main__':
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
+    num_classes = 266
+    checkpoint_dir = "checkpoints_oi266_scratch/"
+
     # Logger Settings
-    logger = TensorBoardLogger("tb_logs_gap", name="vgg16_imagenet")
+    logger = TensorBoardLogger("tb_logs_gap", name="vgg16_oi266_scratch")
 
-    dm = ImageNetDataModule(root_dir=r"C:\Datasets\ImageNet", batch_size=16, num_workers=2)
-
-    # For the first 5 epochs, train only the fc layer; starting from the 5th epoch, unharness the Conv layer with lr=1e-4.
-    finetuning_callback = SimpleVGG16Finetuning(
-        unfreeze_at_epoch=5,
-        warmup_fc_lr=3e-4,
-        finetune_fc_lr=5e-5,
-    )
+    dm = ImageNetDataModule(root_dir=r"D:\py_work\openimagesv7\oi_imagefolder", batch_size=16, num_workers=2)
 
     # A setting that saves the model with the lowest `val_loss` at each epoch
     checkpoint_callback = ModelCheckpoint(
-        dirpath="checkpoints_gap/",
-        filename="vgg16-imagenet-{epoch:02d}-{val_loss:.3f}",
+        dirpath=checkpoint_dir,
+        filename="vgg16-oi266-{epoch:02d}-{val_loss:.3f}",
         save_top_k=3,
         mode="min",
         monitor="val_loss",
@@ -402,14 +327,13 @@ if __name__ == '__main__':
         accelerator="gpu",
         devices=1,
         precision="16-mixed",
-        accumulate_grad_batches=1,
+        accumulate_grad_batches=2,
         limit_train_batches=500,
         limit_val_batches=100,
         reload_dataloaders_every_n_epochs=1,
         logger=logger,
         max_epochs=400,
         callbacks=[
-            finetuning_callback,
             thermal_guard,
             checkpoint_callback,
             RichProgressBar()
@@ -417,7 +341,6 @@ if __name__ == '__main__':
     )
 
     # --- Automatically search for the latest checkpoint files ---
-    checkpoint_dir = "checkpoints_gap/"
     last_ckpt = os.path.join(checkpoint_dir, "last.ckpt")
 
     if os.path.exists(last_ckpt):
@@ -426,14 +349,13 @@ if __name__ == '__main__':
         list_of_files = glob.glob(os.path.join(checkpoint_dir, "*.ckpt"))
         latest_checkpoint = max(list_of_files, key=os.path.getmtime) if list_of_files else None
 
+    model = LitVGG16_GAP(num_classes=num_classes, learning_rate=2e-4)
+
     if latest_checkpoint:
-        print(f"I found the latest checkpoint.: {latest_checkpoint}")
-        # When resuming, skip downloading the main character's weight data and just create an empty vessel.
-        model = LitVGG16_GAP(num_classes=1000)
+        print(f"Resuming scratch training from: {latest_checkpoint}")
         trainer.fit(model, datamodule=dm, ckpt_path=latest_checkpoint)
     else:
-        print("Starting a new training session (porting weights from the original vgg16_bn)）")
-        model = load_official_weights_to_custom_vgg(num_classes=1000, device=device)
+        print("Starting new scratch training (weights=None, no pretrained weights).")
         trainer.fit(model, datamodule=dm)
 
 

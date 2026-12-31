@@ -1,0 +1,301 @@
+folder,mid,display_name,train_pool_count
+00000,/m/05s2s,Plant,93736
+00001,/m/07j7r,Tree,60947
+00002,/m/03bt1vf,Woman,57026
+00003,/m/0cgh4,Building,50821
+00004,/m/0dzct,Human face,47592
+00005,/m/0c9ph5,Flower,45785
+00006,/m/0d4v4,Window,35714
+00007,/m/09j5n,Footwear,34451
+00008,/m/0k4j,Car,32438
+00009,/m/05r655,Girl,31672
+00010,/m/03jm5,House,30956
+00011,/m/01g317,Person,30793
+00012,/m/04yx4,Man,29497
+00013,/m/09j2d,Clothing,28508
+00014,/m/01bl7v,Boy,23686
+00015,/m/01xyhv,Suit,21716
+00016,/m/01d40f,Dress,21286
+00017,/m/01rzcn,Watercraft,20971
+00018,/m/0jyfg,Glasses,19100
+00019,/m/0bt9lr,Dog,18607
+00020,/m/015p6,Bird,18569
+00021,/m/01fdzj,Tower,17949
+00022,/m/083wq,Wheel,17158
+00023,/m/08dz3q,Auto part,16145
+00024,/m/06msq,Sculpture,15237
+00025,/m/02wbm,Food,15074
+00026,/m/0fly7,Jeans,14415
+00027,/m/0138tl,Toy,13139
+00028,/m/04bcr3,Table,12859
+00029,/m/01n5jq,Poster,12752
+00030,/m/0342h,Guitar,12654
+00031,/m/01mzpv,Chair,12381
+00032,/m/079cl,Skyscraper,12233
+00033,/m/0hg7b,Microphone,12049
+00034,/m/07jdr,Train,11761
+00035,/m/0463sg,Fashion accessory,11648
+00036,/m/01yrx,Cat,11560
+00037,/m/0cmf2,Fixed-wing aircraft,11505
+00038,/m/035r7c,Human leg,10731
+00039,/m/02dgv,Door,10462
+00040,/m/01bqk0,Bicycle wheel,10318
+00041,/m/033rq4,Street light,9257
+00042,/m/01prls,Land vehicle,9158
+00043,/m/0cdl1,Palm tree,8775
+00044,/m/07mhn,Trousers,8731
+00045,/m/0k65p,Human hand,8640
+00046,/m/032b3c,Jacket,8633
+00047,/m/01bjv,Bus,8512
+00048,/m/0h9mv,Tire,8431
+00049,/m/04dr76w,Bottle,8408
+00050,/m/04rky,Mammal,8192
+00051,/m/01c648,Laptop,8041
+00052,/m/05y5lj,Sports equipment,7968
+00053,/m/03120,Flag,7652
+00054,/m/07yv9,Vehicle,7637
+00055,/m/026t6,Drum,7522
+00056,/m/03k3r,Horse,7364
+00057,/m/0c_jw,Furniture,7251
+00058,/m/07r04,Truck,7034
+00059,/m/014sv8,Human eye,7002
+00060,/m/039xj_,Human ear,6657
+00061,/m/01rkbr,Tie,6591
+00062,/m/04_sv,Motorcycle,6572
+00063,/m/0bt_c3,Book,6474
+00064,/m/017ftj,Sunglasses,6412
+00065,/m/01ww8y,Snack,6324
+00066,/m/02dl1y,Hat,6305
+00067,/m/0cyf8,Butterfly,6183
+00068,/m/0jbk,Animal,6067
+00069,/m/01_bhs,Fast food,6028
+00070,/m/02_n6y,Goggles,5677
+00071,/m/0fm3zh,Flowerpot,5603
+00072,/m/0271t,Drink,5568
+00073,/m/01knjb,Billboard,5414
+00074,/m/01bfm9,Shorts,5254
+00075,/m/0h2r6,Van,4941
+00076,/m/03p3bw,Bicycle helmet,4924
+00077,/m/06z37_,Picture frame,4845
+00078,/m/06m11,Rose,4839
+00079,/m/01jfm_,Vehicle registration plate,4826
+00080,/m/025nd,Christmas tree,4753
+00081,/m/01n4qj,Shirt,4705
+00082,/m/0199g,Bicycle,4643
+00083,/m/0dv5r,Camera,4504
+00084,/m/0h8mhzd,Sports uniform,4418
+00085,/m/0zvk5,Helmet,4414
+00086,/m/03vt0,Insect,4367
+00087,/m/0dzf4,Human arm,4306
+00088,/m/01y9k5,Desk,4242
+00089,/m/04brg2,Tableware,4215
+00090,/m/01lynh,Stairs,4150
+00091,/m/01226z,Football,4126
+00092,/m/0ch_cf,Fish,3929
+00093,/m/02xwb,Fruit,3812
+00094,/m/04szw,Musical instrument,3770
+00095,/m/01599,Beer,3765
+00096,/m/0d5gx,Castle,3727
+00097,/m/021sj1,Office building,3612
+00098,/m/0f4s2w,Vegetable,3516
+00099,/m/0270h,Dessert,3486
+00100,/m/050k8,Mobile phone,3475
+00101,/m/09tvcd,Wine glass,3379
+00102,/m/0cvnqh,Bench,3319
+00103,/m/0hnnb,Umbrella,3199
+00104,/m/019jd,Boat,3152
+00105,/m/0167gd,Doll,3129
+00106,/m/03fp41,Houseplant,3119
+00107,/m/02p0tk3,Human body,3105
+00108,/m/01j51,Balloon,3098
+00109,/m/01xygc,Coat,3097
+00110,/m/01j61q,Tent,3082
+00111,/m/0220r2,Fountain,3041
+00112,/m/0b_rs,Swimming pool,3001
+00113,/m/03__z0,Bookcase,2850
+00114,/m/01x3z,Clock,2848
+00115,/m/01m2v,Computer keyboard,2765
+00116,/m/015h_t,Beard,2680
+00117,/m/04m6gz,Porch,2671
+00118,/m/0c06p,Candle,2669
+00119,/m/01mqdt,Traffic sign,2578
+00120,/m/02s195,Vase,2550
+00121,/m/07c52,Television,2522
+00122,/m/0fszt,Cake,2490
+00123,/m/01gkx_,Swimwear,2468
+00124,/m/01h3n,Bee,2455
+00125,/m/04h7h,Lighthouse,2418
+00126,/m/09ct_,Helicopter,2408
+00127,/m/018xm,Ball (Object),2376
+00128,/m/0bjyj5,Waste container,2298
+00129,/m/02wbtzl,Sun hat,2284
+00130,/m/0cffdh,Maple,2283
+00131,/m/0283dt1,Human mouth,2273
+00132,/m/02crq1,Couch,2212
+00133,/m/081qc,Wine,2202
+00134,/m/0268lbt,Hiking equipment,2182
+00135,/m/0k0pj,Human nose,2182
+00136,/m/09ddx,Duck,2169
+00137,/m/0dbvp,Goose,2168
+00138,/m/01xq0k1,Cattle,2160
+00139,/m/0gjkl,Watch,2116
+00140,/m/08pbxl,Monkey,2111
+00141,/m/01llwg,Necklace,2081
+00142,/m/04hgtk,Human head,2063
+00143,/m/01yx86,Bronze sculpture,2045
+00144,/m/025dyy,Box,2043
+00145,/m/07qxg_,Football helmet,2019
+00146,/m/03rszm,Curtain,1985
+00147,/m/02d9qx,Whiteboard,1982
+00148,/m/02h19r,Scarf,1967
+00149,/m/02fq_6,Fedora,1939
+00150,/m/0gjbg72,Shelf,1917
+00151,/m/0ph39,Canoe,1887
+00152,/m/018p4k,Cart,1872
+00153,/m/0h8n5zk,Kitchen & dining room table,1855
+00154,/m/054_l,Mirror,1838
+00155,/m/0grw1,Salad,1815
+00156,/m/020jm,Beetle,1783
+00157,/m/04m9y,Lizard,1779
+00158,/m/052sf,Mushroom,1761
+00159,/m/02522,Computer monitor,1760
+00160,/m/015qff,Traffic light,1759
+00161,/m/078n6m,Coffee table,1750
+00162,/m/025rp__,Cowboy hat,1749
+00163,/m/0crjs,Convenience store,1746
+00164,/m/071qp,Squirrel,1715
+00165,/m/080hkjn,Handbag,1711
+00166,/m/0bwd_0j,Elephant,1688
+00167,/m/03hl4l9,Marine invertebrates,1673
+00168,/m/019w40,Surfboard,1671
+00169,/m/09kmb,Spider,1658
+00170,/m/083kb,Weapon,1655
+00171,/m/024g6,Cocktail,1623
+00172,/m/0ftb8,Common sunflower,1558
+00173,/m/09kx5,Deer,1550
+00174,/m/03q69,Human hair,1532
+00175,/m/03ssj5,Bed,1482
+00176,/m/06nwz,Seafood,1480
+00177,/m/0pg52,Taxi,1427
+00178,/m/01z1kdw,Juice,1423
+00179,/m/06c54,Rifle,1422
+00180,/m/0f6wt,Falcon,1409
+00181,/m/0gv1x,Parrot,1395
+00182,/m/016m2d,Skull,1377
+00183,/m/0284d,Dairy Product,1364
+00184,/m/09ld4,Frog,1364
+00185,/m/0ft9s,Dragonfly,1359
+00186,/m/09d5_,Owl,1357
+00187,/m/0dftk,Swan,1357
+00188,/m/09b5t,Chicken,1355
+00189,/m/01b638,Boot,1326
+00190,/m/0cxn2,Ice cream,1312
+00191,/m/052lwg6,Baked goods,1290
+00192,/m/09728,Bread,1281
+00193,/m/02jnhm,Tin can,1265
+00194,/m/07y_7,Violin,1254
+00195,/m/02jvh9,Mug,1252
+00196,/m/0jqgx,Lily,1213
+00197,/m/01tcjp,Muffin,1207
+00198,/m/0242l,Coin,1205
+00199,/m/054xkw,Personal flotation device,1203
+00200,/m/057cc,Musical keyboard,1198
+00201,/m/0dtln,Lamp,1195
+00202,/m/0174n1,Glove,1186
+00203,/m/078jl,Snake,1184
+00204,/m/073bxn,Tripod,1183
+00205,/m/01gmv2,Brassiere,1173
+00206,/m/096mb,Lion,1172
+00207,/m/01lrl,Carnivore,1164
+00208,/m/02rdsp,Office supplies,1161
+00209,/m/03tw93,Fireplace,1151
+00210,/m/071p9,Ski,1149
+00211,/m/0663v,Pizza,1148
+00212,/m/0h23m,Sparrow,1140
+00213,/m/03nfch,Sandal,1135
+00214,/m/07fbm7,Strawberry,1119
+00215,/m/06mf6,Rabbit,1115
+00216,/m/05r5c,Piano,1114
+00217,/m/06_fw,Skateboard,1097
+00218,/m/03g8mr,Baseball bat,1094
+00219,/m/029tx,Dinosaur,1089
+00220,/m/03fwl,Goat,1088
+00221,/m/0cnyhnx,Bull,1074
+00222,/m/0dv77,Squash (Plant),1068
+00223,/m/07j87,Tomato,1046
+00224,/m/01b7fy,Headphones,1045
+00225,/m/07bgp,Sheep,1036
+00226,/m/07cmd,Tank,1035
+00227,/m/0cyfs,Parachute,1034
+00228,/m/07dm6,Tiger,1022
+00229,/m/0k5j,Aircraft,1018
+00230,/m/0cdn1,Hamburger,990
+00231,/m/0k1tl,Pen,985
+00232,/m/0hf58v5,Luggage and bags,979
+00233,/m/02wv6h6,Skirt,974
+00234,/m/021mn,Cookie,966
+00235,/m/014trl,Cosmetics,965
+00236,/m/099ssp,Platter,965
+00237,/m/04gth,Lavender (Plant),964
+00238,/m/031n1,Human foot,963
+00239,/m/0kmg4,Teddy bear,957
+00240,/m/034c16,Pillow,940
+00241,/m/0hnyx,Pastry,931
+00242,/m/07clx,Tea,930
+00243,/m/06c7f7,Lipstick,909
+00244,/m/04yqq2,Bust,906
+00245,/m/0cmx8,Spoon,898
+00246,/m/05z6w,Penguin,892
+00247,/m/03bk1,Giraffe,887
+00248,/m/014j1m,Apple,885
+00249,/m/033cnk,Egg,881
+00250,/m/014y4n,Paddle,864
+00251,/m/03q5c7,Saucer,860
+00252,/m/03m3pdh,Sofa bed,859
+00253,/m/0h8mzrc,Wall clock,848
+00254,/m/0b3fp9,Countertop,842
+00255,/m/0mkg,Accordion,842
+00256,/m/0qmmr,Wheelchair,842
+00257,/m/0czz2,Antelope,832
+00258,/m/0bh9flk,Tablet computer,815
+00259,/m/02l8p9,Harbor seal,809
+00260,/m/068zj,Pig,808
+00261,/m/06k2mb,High heels,804
+00262,/m/01jfsr,Lantern,798
+00263,/m/0h99cwc,Kitchen appliance,789
+00264,/m/020kz,Cannon,783
+00265,/m/02y6n,French fries,782
+00266,/m/0120dh,Sea turtle,779
+00267,/m/012w5l,Ladder,770
+00268,/m/04kkgm,Bowl,765
+00269,/m/0388q,Grape,760
+00270,/m/02vqfm,Coffee (drink),756
+00271,/m/01cmb2,Miniskirt,754
+00272,/m/01s105,Cabinetry,749
+00273,/m/01x_v,Camel,743
+00274,/m/02p3w7d,Roller skates,741
+00275,/m/07k1x,Tool,741
+00276,/m/03grzl,Baseball glove,738
+00277,/m/011k07,Tortoise,731
+00278,/m/0d8zb,Jellyfish,730
+00279,/m/0dt3t,Fork,727
+00280,/m/01940j,Backpack,723
+00281,/m/06ncr,Saxophone,722
+00282,/m/09f_2,Crocodile,719
+00283,/m/09csl,Eagle,715
+00284,/m/084zz,Whale,703
+00285,/m/05z55,Pasta,699
+00286,/m/01xqw,Cello,697
+00287,/m/01nq26,Sock,689
+00288,/m/0d_2m,Moths and butterflies,688
+00289,/m/02z51p,Nightstand,686
+00290,/m/0gd2v,Marine mammal,677
+00291,/m/01r546,Earring,676
+00292,/m/09qck,Banana,672
+00293,/m/04p0qw,Billiard table,669
+00294,/m/0n28_,Crab,668
+00295,/m/050gv4,Plate,665
+00296,/m/0152hh,Snowman,657
+00297,/m/02zn6n,Barrel,654
+00298,/m/05zsy,Pumpkin,653
+00299,/m/0gm28,Candy,641

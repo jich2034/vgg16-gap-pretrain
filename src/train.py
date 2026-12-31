@@ -104,7 +104,7 @@ class ThermalGuardCallback(L.Callback):
 
 class LitVGG16_GAP(L.LightningModule):
     def __init__(self,
-        num_classes=266,
+        num_classes=300,
         learning_rate=3e-4,
         weight_decay: float = 0.05,
         warmup_epochs: int = 5,
@@ -303,18 +303,18 @@ class ImageNetDataModule(L.LightningDataModule):
 if __name__ == '__main__':
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
-    num_classes = 266
-    checkpoint_dir = "checkpoints_oi266_scratch/"
+    num_classes = 300
+    checkpoint_dir = "checkpoints_oi300_scratch/"
 
     # Logger Settings
-    logger = TensorBoardLogger("tb_logs_gap", name="vgg16_oi266_scratch")
+    logger = TensorBoardLogger("tb_logs_gap", name="vgg16_o300scratch")
 
-    dm = ImageNetDataModule(root_dir=r"D:\py_work\openimagesv7\oi_imagefolder", batch_size=16, num_workers=2)
+    dm = ImageNetDataModule(root_dir="data", batch_size=16, num_workers=2)
 
     # A setting that saves the model with the lowest `val_loss` at each epoch
     checkpoint_callback = ModelCheckpoint(
         dirpath=checkpoint_dir,
-        filename="vgg16-oi266-{epoch:02d}-{val_loss:.3f}",
+        filename="vgg16-oi300-{epoch:02d}-{val_loss:.3f}",
         save_top_k=3,
         mode="min",
         monitor="val_loss",
@@ -326,7 +326,7 @@ if __name__ == '__main__':
     trainer = L.Trainer(
         accelerator="gpu",
         devices=1,
-        precision="16-mixed",
+        precision="32-true",
         accumulate_grad_batches=2,
         limit_train_batches=500,
         limit_val_batches=100,

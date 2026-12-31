@@ -24,7 +24,7 @@ def load_vgg16_gap_from_ckpt(ckpt_path: str, device: torch.device) -> nn.Module:
         if k.startswith("model.")
     }
 
-    model = VGG16_GAP(num_classes=1000)
+    model = VGG16_GAP(num_classes=300)
     model.load_state_dict(clean_state_dict, strict=True)
     model.to(device)
     model.eval()
@@ -73,8 +73,8 @@ def build_ilsvrc2012_val_loader(
     val_dataset = datasets.ImageFolder(root=val_dir, transform=val_transform)
 
     counts = Counter(val_dataset.targets)
-    assert len(val_dataset.classes) == 1000, f"Expected 1000 classes, got {len(val_dataset.classes)}"
-    assert len(val_dataset) == 50000, f"Expected 50000 images, got {len(val_dataset)}"
+    assert len(val_dataset.classes) == 300, f"Expected 300 classes, got {len(val_dataset.classes)}"
+    assert len(val_dataset) == 15000, f"Expected 15000 images, got {len(val_dataset)}"
     assert set(counts.values()) == {50}, "Found class(es) without 50 images"
 
     return DataLoader(
@@ -173,18 +173,18 @@ def evaluate_ilsvrc2012(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Evaluate VGG16_GAP on the ILSVRC2012 validation set (1-crop / 10-crop)."
+        description="Evaluate VGG16_GAP on the Open Images Dataset V7 validation set (1-crop / 10-crop)."
     )
     parser.add_argument(
         "--val-dir",
         type=str,
-        default="E:/datasets/imagenet/val",
+        default="Data/val",
         help="Path to the ImageNet-1K val directory.",
     )
     parser.add_argument(
         "--ckpt",
         type=str,
-        default="checkpoints_gap/vgg16-imagenet-epoch=277-val_loss=1.519.ckpt",
+        default="checkpoints_oi300_scratch/last.ckpt",
         help="Path to the Lightning checkpoint (.ckpt).",
     )
     parser.add_argument(

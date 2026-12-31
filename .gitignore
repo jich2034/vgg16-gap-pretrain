@@ -2,7 +2,11 @@ __pycache__/
 *.py[cod]
 
 *.ckpt
-*.pth
+*.pt
+*.part
 tb_logs_gap/
 checkpoints_gap/
-
+vgg16_o300scratch/
+checkpoints_oi300_scratch/
+data/*
+!data/class_index.csv

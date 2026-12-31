@@ -103,9 +103,10 @@ pip install -r requirements.txt
 ```
 
 ### 2. Dataset Setup
-Set up the ImageNet-1k dataset with the following structure:
+Set up the Open Images V7 300-class ImageFolder dataset under `data/` (directory or Windows junction):
 ```text
-datasets/imagenet/
+data/
+|-- class_index.csv
 |-- train/
 `-- val/
 ```

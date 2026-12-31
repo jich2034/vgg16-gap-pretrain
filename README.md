@@ -75,15 +75,18 @@ vgg16-gap-pretrain/
 |-- README.md
 |-- .gitignore
 |-- requirements.txt
+|-- realtime_webcam_oi300.m
+|-- export_backbone_weights.py
+|-- data
+|   `-- class_index.csv    # 300-class mapping (train/ and val/ are gitignored)
 |-- src/
 |   |-- __init__.py
-|   |-- vgg16.py       # VGG16_GAP architecture definition
-|   |-- train.py       # Pretraining script and weight export (.pth)
-|   `-- eval_imagenet.py
+|   |-- vgg16.py           # VGG16_GAP architecture definition
+|   |-- train.py           # Scratch training script
+|   `-- eval_imagenet.py   # 1-crop / 10-crop evaluation script
 `-- tools/
     |-- __init__.py
-    |-- export_onnx.py
-    `-- makept.py
+    `-- export_onnx.py     # Export ONNX model and 300-class .mat labels
 ```
 
 ---
@@ -115,12 +118,12 @@ Run scratch training on the Open Images V7 300-class subset from the repository 
 python -m src.train
 ```
 
-`src/train.py` supports optional `--ckpt` and `--fresh` flags for resuming or restarting; dataset paths, batch size, optimizer/scheduler settings, epoch count, and checkpoint directories are configured directly inside `src/train.py`. Edit those values before running if you want to adjust the schedule or hardware budget.
+`src/train.py` takes **no CLI arguments**—dataset paths, batch size, optimizer/scheduler settings, epoch count, and checkpoint directories are configured directly inside `src/train.py`. Edit those values before running if you want to adjust the schedule or hardware budget.
 
 * **Backbone initialization**: Initializes `VGG16_GAP` (`Conv2d` + `BatchNorm2d` + `ReLU` backbone with `AdaptiveAvgPool2d((1, 1))` + `Dropout(0.0)` + `Linear(512, 300)`) strictly from random weights (`weights=None` with Kaiming normal initialization). No pre-trained weights or layer-freezing callbacks are used.
-* **Optimizer & schedule**: Trains all layers end-to-end with `AdamW` (`lr=2e-4`, `weight_decay=0.05`), a 5-epoch `LinearLR` warmup followed by `CosineAnnealingLR`, `CrossEntropyLoss(label_smoothing=0.1)`, `16-mixed` AMP, and `accumulate_grad_batches=2`.
-* **Checkpoints & resume**: `ModelCheckpoint` writes checkpoints to `checkpoints_oi300_scratch/` (`vgg16-oi300-{epoch:03d}-{val_loss:.3f}.ckpt` plus `last.ckpt`). Subsequent runs automatically resume from `last.ckpt` (including optimizer, scheduler, and DataModule shuffle cursor); pass `--fresh` to start over or `--ckpt <path>` to load a specific file.
-* **Dataset metadata**: Uses `oi_imagefolder/class_index.csv` (`folder`, `mid`, `display_name`, `train_pool_count`) alongside `oi_imagefolder/train/` and `oi_imagefolder/val/` built from `train-annotations-human-imagelabels-boxable.csv` (`Confidence == 1`, assigning each multi-label image to its lowest-frequency positive class without overlap across 300 classes with at least 640 candidate images: 50 images/class for `val` and 590–1,000 images/class for `train`).
+* **Optimizer & schedule**: Trains all layers end-to-end with `AdamW` (`lr=2e-4`, `weight_decay=0.05`), a 5-epoch `LinearLR` warmup followed by `CosineAnnealingLR`, `CrossEntropyLoss(label_smoothing=0.1)`, FP32 (`32-true`), and `accumulate_grad_batches=2`.
+* **Checkpoints & resume**: `ModelCheckpoint` writes checkpoints to `checkpoints_oi300_scratch/` (`vgg16-oi300-{epoch:03d}-{val_loss:.3f}.ckpt` plus `last.ckpt`). Subsequent runs automatically search `checkpoints_oi300_scratch/` and resume from `last.ckpt` (or the latest `.ckpt` file, restoring optimizer, scheduler, and DataModule shuffle cursor); remove or move existing `.ckpt` files to start a fresh run.
+* **Dataset metadata**: Uses `data/class_index.csv` (`folder`, `mid`, `display_name`, `train_pool_count`) alongside `data/train/` and `data/val/` built from `train-annotations-human-imagelabels-boxable.csv` (`Confidence == 1`, assigning each multi-label image to its lowest-frequency positive class without overlap across 300 classes with at least 640 candidate images: 50 images/class for `val` and 590–1,000 images/class for `train`).
 * **Monitoring & logging**: Displays progress with `RichProgressBar`, logs metrics via `TensorBoardLogger` (`tb_logs_gap/vgg16_oi300_scratch`), and guards GPU temperature with `ThermalGuardCallback`.
 
 ```bash

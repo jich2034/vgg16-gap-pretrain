@@ -3,7 +3,8 @@ __pycache__/
 
 *.ckpt
 *.pt
-*.part
+*.mat
+*.onnx
 tb_logs_gap/
 checkpoints_gap/
 vgg16_o300scratch/

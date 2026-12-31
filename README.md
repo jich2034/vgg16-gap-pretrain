@@ -15,19 +15,19 @@ Designed as a low-VRAM feature extractor for high-resolution anomaly detection t
 
 ### Comparison with Standard VGG16
 
-Replacing the three dense layers (`25088 -> 4096 -> 4096 -> 1000`, ~123.6M parameters) with `AdaptiveAvgPool2d((1, 1))`, `Dropout(0.0)`, and a single `Linear(512, 1000)` head cuts total parameters by roughly **89%** (about **9.1x** smaller than `vgg16_bn`), trading top-end accuracy for a much lighter classifier.
+Replacing the three dense layers (`25088 -> 4096 -> 4096 -> 1000`, ~123.6M parameters) with `AdaptiveAvgPool2d((1, 1))`, `Dropout(0.0)`, and a single `Linear(512, 300)` head cuts total parameters by roughly **89.2%** (about **9.3x** smaller than `vgg16_bn`), while training strictly from random initialization (`weights=None`) without pre-trained weights.
 
-| Model | Classifier Head | Parameters | Eval | Top-1 Acc / Err (%) | Top-5 Acc / Err (%) |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `vgg16` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.36M | 1-crop | 71.59 / 28.41 | 90.38 / 9.62 |
-| `vgg16_bn` (`IMAGENET1K_V1`) | `FC (4096 -> 4096 -> 1000)` | 138.37M | 1-crop | 73.36 / 26.64 | 91.52 / 8.48 |
-| **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.0) + Linear(512 -> 1000)` | **15.24M** | 1-crop | **63.18** / 36.82 | **85.45** / 14.55 |
-| **`VGG16_GAP` (Ours)** | `GAP + Dropout(0.0) + Linear(512 -> 1000)` | **15.24M** | 10-crop | **65.94** / 34.06 | **87.59** / 12.41 |
+| Model | Dataset / Init | Classifier Head | Parameters | Eval | Top-1 Acc / Err (%) | Top-5 Acc / Err (%) |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: |
+| `vgg16` (`IMAGENET1K_V1`) | ImageNet-1K (1,000 cls, pre-trained) | `FC (4096 -> 4096 -> 1000)` | 138.36M | 1-crop | 71.59 / 28.41 | 90.38 / 9.62 |
+| `vgg16_bn` (`IMAGENET1K_V1`) | ImageNet-1K (1,000 cls, pre-trained) | `FC (4096 -> 4096 -> 1000)` | 138.37M | 1-crop | 73.36 / 26.64 | 91.52 / 8.48 |
+| **`VGG16_GAP` (Ours)** | Open Images V7 (300 cls, scratch) | `GAP + Dropout(0.0) + Linear(512 -> 300)` | **14.88M** | 1-crop | **38.99** / 61.01 | **67.27** / 32.73 |
+| **`VGG16_GAP` (Ours)** | Open Images V7 (300 cls, scratch) | `GAP + Dropout(0.0) + Linear(512 -> 300)` | **14.88M** | 10-crop | **41.36** / 58.64 | **70.01** / 29.99 |
 
-* **Parameter breakdown (`VGG16_GAP`)**: 14.72M in the 13 `Conv2d + BatchNorm2d` layers + 0.51M (`513,000`) in the final `Linear(512, 1000)` layer.
-* **Evaluation protocol (`VGG16_GAP`)**: Checkpoint `vgg16-imagenet-epoch=277-val_loss=1.519.ckpt` evaluated on the full ILSVRC2012 validation set (50,000 images: 1,000 classes × 50 images) in FP32 on an NVIDIA GeForce GTX 1050 Ti (`Resize(256)` + `224×224` crop, ImageNet mean/std).
-* **Run details**: `1-crop` (`batch_size=64`) finished in `17:43` (`val_loss=1.5466`); `10-crop` (`batch_size=4`, softmax probability average across 4 corners + center and horizontal flips) finished in `2:00:02` (`val_loss=1.4935`), gaining `+2.76 pt` Top-1 and `+2.14 pt` Top-5 over `1-crop`.
-* **Reference weights**: Standard `vgg16` and `vgg16_bn` figures are from `torchvision.models` (`IMAGENET1K_V1`, 1-crop).
+* **Parameter breakdown (`VGG16_GAP`)**: 14.72M in the 13 `Conv2d + BatchNorm2d` layers + 0.15M (`153,900`) in the final `Linear(512, 300)` layer (`512 × 300 + 300`).
+* **Evaluation protocol (`VGG16_GAP`)**: Checkpoint `vgg16_bn_gap_oi300_scratch_ep399.ckpt` (Epoch 399 / 400, step 100k) evaluated on the full 300-class validation split (15,000 images: 300 classes × 50 images) in FP32 on an NVIDIA GeForce GTX 1050 Ti (`Resize(256)` + `224×224` crop, ImageNet mean/std).
+* **Run details**: `1-crop` (`batch_size=64`) finished in `03:15` (`loss=2.5752`, Top-1 `38.99%` / err `61.01%`, Top-5 `67.27%` / err `32.73%`); `10-crop` (`batch_size=4`, softmax probability average across 4 corners + center and horizontal flips) finished in `32:06` (`loss=2.4754`, Top-1 `41.36%` / err `58.64%`, Top-5 `70.01%` / err `29.99%`), gaining `+2.37 pt` Top-1 and `+2.74 pt` Top-5 over `1-crop`.
+* **Comparability note**: Figures are not directly comparable across rows because `VGG16_GAP` is trained from scratch on a 300-class Open Images V7 subset with co-occurring labels assigned to the lowest-frequency positive class, whereas the `torchvision.models` (`IMAGENET1K_V1`) reference figures use pre-trained 1,000-class ImageNet-1K evaluation. The previous ImageNet-1K fine-tuned results (`63.18%` 1-crop / `65.94%` 10-crop) are preserved on branch `legacy/imagenet-1k` (tag `imagenet-1k-freeze`, commit `2a39d88`).
 
 ## Model Architecture (`VGG16_GAP`)
 
@@ -109,18 +109,19 @@ datasets/imagenet/
 
 ### 3. Training
 
-Run pretraining / fine-tuning on ImageNet-1k (`ILSVRC2012`) from the repository root:
+Run scratch training on the Open Images V7 300-class subset from the repository root:
 
 ```bash
 python -m src.train
 ```
 
-`src/train.py` takes **no CLI arguments**—dataset paths, batch size, optimizer/scheduler settings, epoch count, and checkpoint paths are configured directly inside `src/train.py`. Edit those values before running if you want to adjust the schedule or hardware budget.
+`src/train.py` supports optional `--ckpt` and `--fresh` flags for resuming or restarting; dataset paths, batch size, optimizer/scheduler settings, epoch count, and checkpoint directories are configured directly inside `src/train.py`. Edit those values before running if you want to adjust the schedule or hardware budget.
 
-* **Backbone initialization & fine-tuning**: Initializes convolutional layers with `torchvision.models.VGG16_BN_Weights` and manages freezing/unfreezing via PyTorch Lightning's `BaseFinetuning` callback while training the GAP head (`AdaptiveAvgPool2d((1, 1))` + `Dropout(0.0)` + `Linear(512, 1000)`).
-* **Checkpoints & resume**: `ModelCheckpoint` writes checkpoints to `checkpoints_gap/` (for example, `checkpoints_gap/vgg16-imagenet-epoch=277-val_loss=1.519.ckpt`, plus `last.ckpt` when enabled) so multi-session runs can pick up from a saved checkpoint.
-* **Dataset metadata**: Reads ILSVRC2012 `.mat` metadata via `scipy.io` alongside `datasets/imagenet/train/` and `datasets/imagenet/val/`.
-* **Monitoring & logging**: Displays progress with `RichProgressBar`, logs metrics via `TensorBoardLogger`, and tracks GPU memory/utilization through NVML (`nvidia-ml-py` / `pynvml`).
+* **Backbone initialization**: Initializes `VGG16_GAP` (`Conv2d` + `BatchNorm2d` + `ReLU` backbone with `AdaptiveAvgPool2d((1, 1))` + `Dropout(0.0)` + `Linear(512, 300)`) strictly from random weights (`weights=None` with Kaiming normal initialization). No pre-trained weights or layer-freezing callbacks are used.
+* **Optimizer & schedule**: Trains all layers end-to-end with `AdamW` (`lr=2e-4`, `weight_decay=0.05`), a 5-epoch `LinearLR` warmup followed by `CosineAnnealingLR`, `CrossEntropyLoss(label_smoothing=0.1)`, `16-mixed` AMP, and `accumulate_grad_batches=2`.
+* **Checkpoints & resume**: `ModelCheckpoint` writes checkpoints to `checkpoints_oi300_scratch/` (`vgg16-oi300-{epoch:03d}-{val_loss:.3f}.ckpt` plus `last.ckpt`). Subsequent runs automatically resume from `last.ckpt` (including optimizer, scheduler, and DataModule shuffle cursor); pass `--fresh` to start over or `--ckpt <path>` to load a specific file.
+* **Dataset metadata**: Uses `oi_imagefolder/class_index.csv` (`folder`, `mid`, `display_name`, `train_pool_count`) alongside `oi_imagefolder/train/` and `oi_imagefolder/val/` built from `train-annotations-human-imagelabels-boxable.csv` (`Confidence == 1`, assigning each multi-label image to its lowest-frequency positive class without overlap across 300 classes with at least 640 candidate images: 50 images/class for `val` and 590–1,000 images/class for `train`).
+* **Monitoring & logging**: Displays progress with `RichProgressBar`, logs metrics via `TensorBoardLogger` (`tb_logs_gap/vgg16_oi300_scratch`), and guards GPU temperature with `ThermalGuardCallback`.
 
 ```bash
 # Inspect training and validation curves in TensorBoard
@@ -142,15 +143,15 @@ python -m src.eval_imagenet \
   --ten-crop \
   --num-workers 2
 ```
-### Pre-trained Weights & Dataset Notice
+### Weights & Dataset Notice
 
-Neither model weights nor dataset images are distributed in this repository; only inference results are published for non-commercial research and educational purposes.
+Neither model weights nor dataset images are distributed in this repository. The previous ImageNet-1K fine-tuning pipeline is frozen at branch `legacy/imagenet-1k` and tag `imagenet-1k-freeze` (commit `2a39d88`).
 
-- **Pre-trained initialization**: `torchvision.models.vgg16_bn(weights=VGG16_BN_Weights.IMAGENET1K_V1)` (`DEFAULT`, checkpoint `vgg16_bn-6c64b313.pth`), distributed under the [BSD 3-Clause License](https://github.com "pytorch/vision BSD 3-Clause License")
-- **Fine-tuning setup**: Replaced the original FC layers with Global Average Pooling (GAP) and fine-tuned end-to-end (including convolutional layers) on ImageNet-1K (ILSVRC2012)
-- **Dataset terms**: Use of ImageNet-1K is subject to the ImageNet Terms of Access (non-commercial research and educational purposes only)
+- **Weight initialization**: Trained from scratch (`weights=None`, Kaiming normal initialization) directly in `src/vgg16.py`; no third-party pre-trained weight files are loaded or bundled.
+- **Training setup**: Trains the full convolutional backbone and Global Average Pooling (GAP) classification head (`300` classes) from epoch 0 on the Open Images V7 subset.
+- **Dataset terms**: Subset derived from [Open Images V7](https://googleapis.com "Open Images V7 Download"). Individual images are collected under CC BY 2.0; verify per-image license status and attribution requirements per the dataset provider's guidance when usage goes beyond internal evaluation.
 
 ## References
 
 * Karen Simonyan and Andrew Zisserman, *"Very Deep Convolutional Networks for Large-Scale Image Recognition,"* ICLR 2015.
-* `torchvision.models.vgg16_bn` (`BSD 3-Clause License`).
+* Alina Kuznetsova et al., *"The Open Images Dataset V4: Unified Image Classification, Object Detection, and Visual Relationship Detection at Scale,"* IJCV 2020.

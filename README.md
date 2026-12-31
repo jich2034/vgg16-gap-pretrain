@@ -130,7 +130,7 @@ tensorboard --logdir tb_logs_gap
 
 ### 4. Validation
 ```bash
-# 1-crop evaluation (default: batch_size=64)
+# 1-crop evaluation on the 300-class validation split (default: batch_size=64)
 python -m src.eval_imagenet
 
 # 10-crop evaluation (4 corners + center x horizontal flip, batch_size=4)
@@ -138,18 +138,40 @@ python -m src.eval_imagenet --ten-crop
 
 # Specify custom validation directory, checkpoint, and worker count
 python -m src.eval_imagenet \
-  --val-dir datasets/imagenet/val \
-  --ckpt checkpoints_gap/vgg16-imagenet-epoch=277-val_loss=1.519.ckpt \
+  --val-dir data/val \
+  --ckpt checkpoints_oi300_scratch/vgg16_bn_gap_oi300_scratch_ep399.ckpt \
   --ten-crop \
   --num-workers 2
 ```
-### Weights & Dataset Notice
 
-Neither model weights nor dataset images are distributed in this repository. The previous ImageNet-1K fine-tuning pipeline is frozen at branch `legacy/imagenet-1k` and tag `imagenet-1k-freeze` (commit `2a39d88`).
+### Backbone Weights Download
+
+The exported convolutional backbone weights (`layer1`–`layer13`, excluding the 300-class `fc.*` head) are hosted on Google Drive as a pure `state_dict` (`.pth`) trained strictly from random initialization (`weights=None`) on the Open Images V7 300-class subset.
+
+* **File**: `vgg16_gap_oi300_backbone.pth`
+* **Download**: [Google Drive (`vgg16_gap_oi300_backbone.pth`)](https://drive.google.com/file/d/1dAiCqF9wFgpKTW4F57J32pJmeRrm256w/view?usp=sharing)
+* **SHA-256**: `<63e00194a8b59c41530760d1efae3444a07802a94733b1536c4007def9a6329f`
+* **Source checkpoint**: `vgg16_bn_gap_oi300_scratch_ep399.ckpt` (Epoch 399 / 400, step 100k; 1-crop Top-1 `38.99%` / Top-5 `67.27%`, 10-crop Top-1 `41.36%` / Top-5 `70.01%`)
+
+```python
+import torch
+from src.vgg16 import VGG16_GAP
+
+model = VGG16_GAP(num_classes=10)
+backbone_state = torch.load(
+    "vgg16_gap_oi300_backbone.pth",
+    map_location="cpu",
+    weights_only=True,
+)
+model.load_state_dict(backbone_state, strict=False)
+```
+
+### Weights & Dataset Notice
+Dataset images and full Lightning checkpoints are not stored in this repository; exported backbone weights (vgg16_gap_oi300_backbone.pth) are provided via the external link above. The previous ImageNet-1K fine-tuning pipeline is frozen at branch legacy/imagenet-1k and tag imagenet-1k-freeze (commit 2a39d88).
 
 - **Weight initialization**: Trained from scratch (`weights=None`, Kaiming normal initialization) directly in `src/vgg16.py`; no third-party pre-trained weight files are loaded or bundled.
 - **Training setup**: Trains the full convolutional backbone and Global Average Pooling (GAP) classification head (`300` classes) from epoch 0 on the Open Images V7 subset.
-- **Dataset terms**: Subset derived from [Open Images V7](https://googleapis.com "Open Images V7 Download"). Individual images are collected under CC BY 2.0; verify per-image license status and attribution requirements per the dataset provider's guidance when usage goes beyond internal evaluation.
+- Dataset terms: Subset derived from Open Images V7. Individual images are collected under CCBY 2.0; verify per-image license status and attribution requirements per the dataset provider's guidance when usage goes beyond internal evaluation.
 
 ## References
 

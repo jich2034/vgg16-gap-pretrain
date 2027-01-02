@@ -14,7 +14,7 @@ from torchvision.models import VGG16_BN_Weights
 from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
 import lightning.pytorch as L
 from lightning.pytorch import LightningModule, LightningDataModule
-from lightning.pytorch.callbacks import BaseFinetuning, ModelCheckpoint, RichProgressBar
+from lightning.pytorch.callbacks import EarlyStopping, BaseFinetuning, ModelCheckpoint, RichProgressBar
 from lightning.pytorch.loggers import TensorBoardLogger
 from torchmetrics import Accuracy
 from src.vgg16 import VGG16_GAP
@@ -255,33 +255,28 @@ class LitVGG16_GAP_OI400(LightningModule):
         ]
         optimizer = torch.optim.AdamW(
             [
-                {"params": backbone_params, "lr": self.hparams.ft_lr},
-                {"params": head_params, "lr": self.hparams.head_lr},
+                {"params": backbone_params, "lr": 1.5e-5},
+                {"params": head_params, "lr": 1.5e-5},
             ],
             weight_decay=self.hparams.weight_decay,
         )
-
-        warmup = self.hparams.head_warmup_epochs
-        def lr_lambda_backbone(epoch: int) -> float:
-            if epoch < warmup:
-                return 0.0
-            progress = (epoch - warmup) / max(1, self.hparams.max_epochs - warmup)
-            return 0.5 * (1.0 + torch.cos(torch.tensor(progress * torch.pi)).item())
-
-        def lr_lambda_head(epoch: int) -> float:
-            if epoch < warmup:
-                return 1.0
-            progress = (epoch - warmup) / max(1, self.hparams.max_epochs - warmup)
-            # Decay head LR down to match fine-tuning scale smoothly
-            base_ratio = self.hparams.ft_lr / self.hparams.head_lr
-            cosine = 0.5 * (1.0 + torch.cos(torch.tensor(progress * torch.pi)).item())
-            return base_ratio * cosine
-
-        scheduler = torch.optim.lr_scheduler.LambdaLR(
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
-            lr_lambda=[lr_lambda_backbone, lr_lambda_head],
+            mode="min",
+            factor=0.5,
+            patience=4,
+            threshold=1e-3,
+            min_lr=1e-7,
         )
-        return [optimizer], [{"scheduler": scheduler, "interval": "epoch"}]
+        return {
+            "optimizer": optimizer,
+            "lr_scheduler": {
+                "scheduler": scheduler,
+                "monitor": "val_loss",
+                "interval": "epoch",
+                "frequency": 1,
+            },
+        }
 
     def _set_backbone_mode(self, trainable: bool) -> None:
         for idx in range(1, 14):
@@ -552,7 +547,7 @@ if __name__ == '__main__':
         limit_train_batches=500,
         limit_val_batches=100,
         reload_dataloaders_every_n_epochs=1,
-        max_epochs=70,
+        max_epochs=100,
         logger=logger,
         callbacks=[thermal_guard, checkpoint_callback, RichProgressBar()],
     )

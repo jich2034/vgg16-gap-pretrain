@@ -11,10 +11,10 @@ import torch.nn as nn
 import torch.optim as optim
 from torchvision import datasets, transforms, models
 from torchvision.models import VGG16_BN_Weights
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
 import lightning.pytorch as L
 from lightning.pytorch import LightningModule, LightningDataModule
-from lightning.pytorch.callbacks import BaseFinetuning, ModelCheckpoint, RichProgressBar
+from lightning.pytorch.callbacks import EarlyStopping, BaseFinetuning, ModelCheckpoint, RichProgressBar
 from lightning.pytorch.loggers import TensorBoardLogger
 from torchmetrics import Accuracy
 from src.vgg16 import VGG16_GAP
@@ -23,6 +23,7 @@ import time
 import pynvml
 import lightning as L
 from PIL import Image
+from pathlib import Path
 
 # --- GPU Temperature Monitoring + Automatic Break ---
 class ThermalGuardCallback(L.Callback):
@@ -101,6 +102,42 @@ class ThermalGuardCallback(L.Callback):
         if self.has_nvml:
             pynvml.nvmlShutdown()
 
+
+OLD_CLASSES = 300
+NEW_CLASS_WEIGHT = 2.5
+SAMPLES_PER_EPOCH = 8000
+
+def build_oi400_train_loader(
+    train_dataset,
+    batch_size: int = 16,
+    num_workers: int = 2,
+    seed: int = 42,
+    epoch: int = 0,
+) -> DataLoader:
+    sample_weights = torch.tensor(
+        [
+            NEW_CLASS_WEIGHT if target >= OLD_CLASSES else 1.0
+            for target in train_dataset.targets
+        ],
+        dtype=torch.double,
+    )
+    generator = torch.Generator()
+    generator.manual_seed(seed + epoch)
+
+    sampler = WeightedRandomSampler(
+        weights=sample_weights,
+        num_samples=SAMPLES_PER_EPOCH,
+        replacement=True,
+        generator=generator,
+    )
+    return DataLoader(
+        train_dataset,
+        batch_size=batch_size,
+        sampler=sampler,
+        num_workers=num_workers,
+        pin_memory=True,
+        drop_last=True,
+    )
 
 class LitVGG16_GAP(L.LightningModule):
     def __init__(self,
@@ -183,6 +220,101 @@ class LitVGG16_GAP(L.LightningModule):
                 "frequency": 1,
             },
         }
+
+
+class LitVGG16_GAP_OI400(LightningModule):
+    def __init__(
+        self,
+        num_classes: int = 400,
+        head_warmup_epochs: int = 5,
+        head_lr: float = 5e-4,
+        ft_lr: float = 5e-5,
+        weight_decay: float = 0.05,
+        max_epochs: int = 70,
+    ) -> None:
+        super().__init__()
+        self.save_hyperparameters()
+        self.model = VGG16_GAP(num_classes=num_classes)
+        self.criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
+
+    def _set_backbone_trainable(self, trainable: bool) -> None:
+        for name, param in self.model.named_parameters():
+            if not name.startswith("fc."):
+                param.requires_grad = trainable
+
+    def on_train_epoch_start(self) -> None:
+        is_warmup = self.current_epoch < self.hparams.head_warmup_epochs
+        self._set_backbone_trainable(not is_warmup)
+
+    def configure_optimizers(self):
+        backbone_params = [
+            p for n, p in self.model.named_parameters() if not n.startswith("fc.")
+        ]
+        head_params = [
+            p for n, p in self.model.named_parameters() if n.startswith("fc.")
+        ]
+        optimizer = torch.optim.AdamW(
+            [
+                {"params": backbone_params, "lr": 1.5e-5},
+                {"params": head_params, "lr": 1.5e-5},
+            ],
+            weight_decay=self.hparams.weight_decay,
+        )
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer,
+            mode="min",
+            factor=0.5,
+            patience=4,
+            threshold=1e-3,
+            min_lr=1e-7,
+        )
+        return {
+            "optimizer": optimizer,
+            "lr_scheduler": {
+                "scheduler": scheduler,
+                "monitor": "val_loss",
+                "interval": "epoch",
+                "frequency": 1,
+            },
+        }
+
+    def _set_backbone_mode(self, trainable: bool) -> None:
+        for idx in range(1, 14):
+            layer = getattr(self.model, f"layer{idx}")
+            for param in layer.parameters():
+                param.requires_grad = trainable
+            # Keep BatchNorm running_mean / running_var frozen during head warmup
+            layer.train(trainable)
+
+    def on_train_epoch_start(self) -> None:
+        is_warmup = self.current_epoch < self.hparams.head_warmup_epochs
+        self._set_backbone_mode(not is_warmup)
+
+    def train(self, mode: bool = True) -> "LitVGG16_GAP_OI400":
+        super().train(mode)
+        if mode and self.current_epoch < self.hparams.head_warmup_epochs:
+            self._set_backbone_mode(False)
+        return self
+
+    def training_step(self, batch, batch_idx):
+        x, y = batch
+        logits = self.model(x)
+        loss = self.criterion(logits, y)
+        acc = (logits.argmax(dim=1) == y).float().mean()
+        self.log("train_loss", loss, on_step=True, on_epoch=True, prog_bar=True)
+        self.log("train_acc", acc, on_step=False, on_epoch=True, prog_bar=True)
+        return loss
+
+    def validation_step(self, batch, batch_idx):
+        x, y = batch
+        logits = self.model(x)
+        loss = self.criterion(logits, y)
+        acc = (logits.argmax(dim=1) == y).float().mean()
+        top5 = logits.topk(5, dim=1).indices.eq(y.unsqueeze(1)).any(dim=1).float().mean()
+        self.log("val_loss", loss, on_step=False, on_epoch=True, prog_bar=True)
+        self.log("val_acc", acc, on_step=False, on_epoch=True, prog_bar=True)
+        self.log("val_acc_top5", top5, on_step=False, on_epoch=True, prog_bar=True)
+
 
 def rgb_loader(path: str) -> Image.Image:
     with Image.open(path) as img:
@@ -300,26 +432,110 @@ class ImageNetDataModule(L.LightningDataModule):
             persistent_workers=True
         )
 
+
+class OI400DataModule(LightningDataModule):
+
+  def __init__(
+      self,
+      data_root: str = "data",
+      batch_size: int = 16,
+      num_workers: int = 2,
+      seed: int = 42,
+  ) -> None:
+    super().__init__()
+    self.data_root = Path(data_root)
+    self.batch_size = batch_size
+    self.num_workers = num_workers
+    self.seed = seed
+    self.train_ds = None
+    self.val_ds = None
+
+  def setup(self, stage: str | None = None) -> None:
+    norm = transforms.Normalize(
+        mean=[0.485, 0.456, 0.406],
+        std=[0.229, 0.224, 0.225],
+    )
+    train_tf = transforms.Compose([
+        transforms.RandomResizedCrop(224, scale=(0.2, 1.0)),
+        transforms.RandomHorizontalFlip(),
+        transforms.RandomRotation(8),
+        transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2),
+        transforms.ToTensor(),
+        norm,
+    ])
+    val_tf = transforms.Compose([
+        transforms.Resize(256),
+        transforms.CenterCrop(224),
+        transforms.ToTensor(),
+        norm,
+    ])
+    if self.train_ds is None:
+      self.train_ds = datasets.ImageFolder(
+          self.data_root / "train",
+          transform=train_tf,
+          loader=rgb_loader,
+      )
+    if self.val_ds is None:
+      self.val_ds = datasets.ImageFolder(
+          self.data_root / "val",
+          transform=val_tf,
+          loader=rgb_loader,
+      )
+
+  def train_dataloader(self) -> DataLoader:
+    epoch = self.trainer.current_epoch if self.trainer is not None else 0
+    return build_oi400_train_loader(
+        self.train_ds,
+        batch_size=self.batch_size,
+        num_workers=self.num_workers,
+        seed=self.seed,
+        epoch=epoch,
+    )
+
+  def val_dataloader(self) -> DataLoader:
+    g = torch.Generator()
+    g.manual_seed(self.seed)
+    return DataLoader(
+        self.val_ds,
+        batch_size=self.batch_size,
+        shuffle=True,
+        generator=g,
+        num_workers=self.num_workers,
+        pin_memory=True,
+    )
+
+
 if __name__ == '__main__':
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
-    num_classes = 300
-    checkpoint_dir = "checkpoints_oi300_scratch/"
+    ckpt_dir = Path("checkpoints_oi400_ft")
+    last_ckpt = ckpt_dir / "last.ckpt"
+    init_ckpt = ckpt_dir / "init_from_oi300.ckpt"
 
-    # Logger Settings
-    logger = TensorBoardLogger("tb_logs_gap", name="vgg16_o300scratch")
+    lit_model = LitVGG16_GAP_OI400(num_classes=400, max_epochs=70)
+    resume_path: str | None = None
 
-    dm = ImageNetDataModule(root_dir="data", batch_size=16, num_workers=2)
+    if last_ckpt.is_file():
+        resume_path = str(last_ckpt)
+    elif init_ckpt.is_file():
+        init_state = torch.load(init_ckpt, map_location="cpu", weights_only=False)["state_dict"]
+        lit_model.load_state_dict(init_state, strict=True)
+    else:
+        raise FileNotFoundError(f"Missing initial expanded checkpoint: {init_ckpt}")
 
-    # A setting that saves the model with the lowest `val_loss` at each epoch
-    checkpoint_callback = ModelCheckpoint(
-        dirpath=checkpoint_dir,
-        filename="vgg16-oi300-{epoch:02d}-{val_loss:.3f}",
-        save_top_k=3,
-        mode="min",
-        monitor="val_loss",
-        save_last=True
+    dm = OI400DataModule(
+        data_root="data", batch_size=16, num_workers=2, seed=42
     )
+
+    checkpoint_callback = ModelCheckpoint(
+        dirpath=str(ckpt_dir),
+        filename="vgg16-oi400-{epoch:03d}-{val_loss:.3f}",
+        monitor="val_loss",
+        mode="min",
+        save_top_k=3,
+        save_last=True,
+    )
+    logger = TensorBoardLogger("tb_logs_gap", name="vgg16_oi400_ft")
 
     thermal_guard = ThermalGuardCallback(target_temp=75)
 
@@ -331,31 +547,9 @@ if __name__ == '__main__':
         limit_train_batches=500,
         limit_val_batches=100,
         reload_dataloaders_every_n_epochs=1,
+        max_epochs=100,
         logger=logger,
-        max_epochs=400,
-        callbacks=[
-            thermal_guard,
-            checkpoint_callback,
-            RichProgressBar()
-        ]
+        callbacks=[thermal_guard, checkpoint_callback, RichProgressBar()],
     )
-
-    # --- Automatically search for the latest checkpoint files ---
-    last_ckpt = os.path.join(checkpoint_dir, "last.ckpt")
-
-    if os.path.exists(last_ckpt):
-        latest_checkpoint = last_ckpt
-    else:
-        list_of_files = glob.glob(os.path.join(checkpoint_dir, "*.ckpt"))
-        latest_checkpoint = max(list_of_files, key=os.path.getmtime) if list_of_files else None
-
-    model = LitVGG16_GAP(num_classes=num_classes, learning_rate=2e-4)
-
-    if latest_checkpoint:
-        print(f"Resuming scratch training from: {latest_checkpoint}")
-        trainer.fit(model, datamodule=dm, ckpt_path=latest_checkpoint)
-    else:
-        print("Starting new scratch training (weights=None, no pretrained weights).")
-        trainer.fit(model, datamodule=dm)
-
+    trainer.fit(lit_model, datamodule=dm, ckpt_path=resume_path)
 

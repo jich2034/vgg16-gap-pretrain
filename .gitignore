@@ -9,5 +9,6 @@ tb_logs_gap/
 checkpoints_gap/
 vgg16_o300scratch/
 checkpoints_oi300_scratch/
+checkpoints_oi400_ft/
 data/*
 !data/class_index.csv
